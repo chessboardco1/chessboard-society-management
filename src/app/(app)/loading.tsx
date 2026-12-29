@@ -1,0 +1,1 @@
+export default function Loading() { return <div role="status" aria-label="Loading" className="grid animate-pulse gap-6"><div className="h-8 w-56 rounded-md bg-none-w" /><div className="h-40 rounded-md bg-none-w/70" /><div className="h-72 rounded-md bg-none-w/70" /></div>; }

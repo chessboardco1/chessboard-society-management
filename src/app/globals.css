@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* Chessboard Strategy palette: deep plum, violet accent, lavender tint, white paper. Sharp corners, hairline rules, no shadows. */
+@theme {
+  --font-sans: var(--font-anek), "Helvetica Neue", sans-serif;
+  --color-paper: #ffffff;
+  --color-wash: #f4f1fa;
+  --color-rule: #e0d9ee;
+  --color-rule2: #b3a8c9;
+  --color-ink: #0b0b0b;
+  --color-mute: #5c5c5c;
+  --color-navy: #31194e;
+  --color-navy2: #22103a;
+  --color-amber: #9966ff;
+  --color-paid: #16643c;
+  --color-paid-w: #d2e8d6;
+  --color-part: #87570a;
+  --color-part-w: #f5e1a4;
+  --color-due: #b13b23;
+  --color-due-w: #f4d2c8;
+  --color-adv: #5b3fa0;
+  --color-adv-w: #e6dcf7;
+  --color-none: #5b6360;
+  --color-none-w: #ebe8ef;
+  --radius-md: 3px;
+}
+
+@layer base {
+  html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body {
+    @apply text-ink antialiased;
+    background-color: var(--color-wash);
+    /* A faint drafting grid, like the squared paper of a building plan */
+    background-image: linear-gradient(to right, rgb(49 25 78 / 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgb(49 25 78 / 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-attachment: fixed;
+    line-height: 1.45;
+  }
+  * { @apply border-rule; }
+  button, [role="button"], summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-amber); outline-offset: 2px; }
+  ::selection { background: var(--color-amber); color: var(--color-ink); }
+  h1 { @apply text-[1.75rem] font-bold leading-tight tracking-[-0.02em]; }
+  h2 { @apply text-[0.8rem] font-semibold uppercase leading-snug tracking-[0.12em] text-mute; }
+  h3 { @apply font-semibold; }
+  input[type="date"], input[type="month"] { -webkit-appearance: none; appearance: none; min-height: 2.75rem; }
+}
+
+@layer components {
+  .num { font-feature-settings: "tnum"; white-space: nowrap; }
+  .field { @apply w-full rounded-md border border-rule2 bg-paper px-3 text-ink h-11 text-base placeholder:text-mute/70 disabled:bg-wash disabled:text-mute; }
+  .field:focus { outline: 2px solid var(--color-amber); outline-offset: -1px; border-color: transparent; }
+  textarea.field { @apply h-auto py-2; }
+  .link { @apply text-navy font-medium underline decoration-amber decoration-2 underline-offset-[4px] hover:text-navy2; }
+  /* A big row to tap: a name on the left, a figure on the right. A pine bar shows what is under the finger. */
+  .row { @apply flex min-h-16 w-full items-center gap-4 px-5 py-3 text-left transition-[transform,box-shadow,background-color] duration-200 ease-out; }
+  /* A hovered or chosen row lifts off the page instead of showing a side bar */
+  .row:hover, .row:focus-visible { background: color-mix(in srgb, var(--color-navy) 4%, var(--color-paper)); transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgb(49 25 78 / 0.45); position: relative; z-index: 1; }
+  /* A panel is a sheet of paper with a pine rule along its top edge */
+  .panel { @apply min-w-0 bg-paper border border-rule rounded-md; border-top: 3px solid var(--color-navy); }
+  .tbl { @apply w-full text-[0.95rem] border-collapse; }
+  .tbl th { @apply text-left font-semibold text-mute text-[0.78rem] uppercase tracking-[0.08em] px-3 py-2.5 border-b border-rule2 whitespace-nowrap; }
+  .tbl td { @apply px-3 py-2.5 border-b border-rule align-top; }
+  .tbl tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr:hover td { background: color-mix(in srgb, var(--color-navy) 4%, transparent); }
+  .tbl .r { @apply text-right; font-feature-settings: "tnum"; white-space: nowrap; }
+  .flush .tbl :is(td, th):first-child { @apply pl-4; }
+  .flush .tbl :is(td, th):last-child { @apply pr-4; }
+  .tbl tfoot td { @apply font-semibold border-t border-ink; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+.rise { animation: rise 0.18s ease-out; }
+.fade { animation: fade 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+@media print { .no-print { display: none !important; } body { background: #fff; background-image: none; } }

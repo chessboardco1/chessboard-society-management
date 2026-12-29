@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addMonths, finYear, fmtDate, iso, monthEnd, toDate } from "@/lib/dates";
+import { inr } from "@/lib/money";
+import { parseLooseDate } from "@/server/imports";
+test("a moment after midnight in India shows India's date, not the UTC one", () => { assert.equal(iso(new Date("2026-12-26T20:15:00.000Z")), "2026-12-27"); assert.equal(fmtDate(new Date("2026-12-26T18:29:59.999Z")), "26 Dec 2026"); });
+test("a stored calendar date is never shifted", () => assert.equal(iso(toDate("2026-04-01")), "2026-04-01"));
+test("month ends, leap years and the financial year", () => { assert.equal(monthEnd("2028-02-01"), "2028-02-29"); assert.equal(addMonths("2026-11-30", 3), "2027-02-01"); assert.equal(finYear("2027-03-31"), "2026-27"); assert.equal(finYear("2027-04-01"), "2027-28"); });
+test("rupees use Indian grouping", () => { assert.equal(inr("10000000"), "₹1,00,00,000"); assert.equal(inr("-1250.5"), "−₹1,250.50"); });
+test("import dates: day first, Excel serial numbers, and nonsense refused", () => { for (const x of ["20-12-2026", "20/12/26", "2026-12-20", "20 Dec 2026", "46376"]) assert.equal(parseLooseDate(x), "2026-12-20", x); for (const x of ["12/20/2026", "31-02-2026", "123", "99999", ""]) assert.equal(parseLooseDate(x), null, x); });

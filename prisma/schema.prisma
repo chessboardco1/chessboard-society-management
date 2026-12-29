@@ -1,0 +1,1087 @@
+// Kim F Society Manager: database schema.
+// Money is always Decimal(14,2) in rupees. Calendar dates are DATE columns (no time zone).
+// Nothing financial is ever deleted: rows carry reversedOn / cancelledOn / releasedOn / endedOn.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  TREASURER
+  AUDITOR
+  OWNER
+}
+
+enum Occupancy {
+  OWNER_OCCUPIED
+  RENTED
+  VACANT
+}
+
+enum FlatAccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ChargeType {
+  MAINTENANCE
+  SPECIAL
+  ONE_TIME
+  REPAIR_FUND
+  FESTIVAL
+  PARKING
+  DEPOSIT
+  LATE_FEE
+  OPENING_DUES
+  OTHER
+}
+
+enum BillKind {
+  MONTHLY
+  SUPPLEMENTARY
+  LATE_FEE
+  OPENING
+}
+
+enum LedgerType {
+  CHARGE
+  CHARGE_REVERSAL
+  PAYMENT
+  PAYMENT_REVERSAL
+  OPENING_ADVANCE
+  CREDIT_NOTE
+  CREDIT_REVERSAL
+}
+
+enum PaymentKind {
+  RECEIPT
+  OPENING_ADVANCE
+  CREDIT_NOTE
+}
+
+enum PaymentStatus {
+  VERIFIED
+  REVERSED
+}
+
+enum SubmissionStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PaymentMethod {
+  UPI
+  BANK_TRANSFER
+  NEFT
+  IMPS
+  CASH
+  CHEQUE
+  OTHER
+}
+
+enum ExpenseStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PAID
+  REVERSED
+}
+
+enum AccountType {
+  BANK
+  CASH
+  UPI
+}
+
+enum TxnType {
+  OPENING_BALANCE
+  FLAT_COLLECTION
+  FLAT_COLLECTION_REVERSAL
+  OTHER_INCOME
+  OTHER_INCOME_REVERSAL
+  EXPENSE_PAYMENT
+  EXPENSE_PAYMENT_REVERSAL
+  TRANSFER_IN
+  TRANSFER_OUT
+  DEPOSIT_IN
+  DEPOSIT_IN_REVERSAL
+  DEPOSIT_OUT
+}
+
+/// Who gave money that is not a flat's bill. A DEPOSIT is owed back, so it is never income.
+enum MoneySource {
+  BUILDER
+  DONATION
+  DEPOSIT
+  OTHER
+}
+
+enum DocVisibility {
+  OWNERS
+  COMMITTEE
+  ADMIN
+}
+
+enum QueryStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum VehicleCategory {
+  FOUR_WHEELER
+  TWO_WHEELER
+}
+
+enum VehicleStatus {
+  ACTIVE
+  SOLD
+  REPLACED
+  TRANSFERRED
+  INACTIVE
+  OWNERSHIP_CHANGED
+}
+
+enum ParkingType {
+  COVERED
+  OPEN
+  BASEMENT
+  STILT
+}
+
+enum SlotCategory {
+  FOUR_WHEELER
+  TWO_WHEELER
+  BOTH
+}
+
+enum SlotState {
+  IN_USE
+  RESERVED
+  OUT_OF_SERVICE
+}
+
+enum SlotOwnership {
+  OWNED
+  SOCIETY_ALLOCATED
+  RENTED
+}
+
+enum VehicleRequestType {
+  NEW_VEHICLE
+  REPLACE_VEHICLE
+  PARKING_CHANGE
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED
+}
+
+// ───────────── Property ─────────────
+
+model Building {
+  id                    String    @id @default(cuid())
+  name                  String    @unique
+  code                  String    @unique // short prefix on receipt and bill numbers, e.g. KF
+  type                  String    @default("Residential Apartment")
+  address               String?
+  totalFloors           Int
+  flatsPerFloor         Int
+  dueDay                Int       @default(10)
+  lateFeeMode           String    @default("NONE") // NONE | FIXED | PERCENT
+  lateFeeValue          Decimal   @default(0) @db.Decimal(14, 2)
+  lateFeeGraceDays      Int       @default(0)
+  autoAdjustAdvance     Boolean   @default(true)
+  autoGenerateBills     Boolean   @default(false)
+  ownersSeeExpenseBills Boolean   @default(true)
+  ownersSeeVendorNames  Boolean   @default(true)
+  signatoryName         String?
+  signatoryTitle        String?
+  paymentInstructions   String?
+  booksLockedUpto       DateTime? @db.Date
+  createdAt             DateTime  @default(now())
+
+  floors        Floor[]
+  flats         Flat[]
+  roles         UserRole[]
+  rules         MaintenanceRule[]
+  bills         MaintenanceBill[]
+  collections   Collection[]
+  otherReceipts OtherReceipt[]
+  payments      Payment[]
+  submissions   PaymentSubmission[]
+  receipts      Receipt[]
+  ledger        LedgerEntry[]
+  categories    ExpenseCategory[]
+  vendors       Vendor[]
+  expenses      Expense[]
+  accounts      BankAccount[]
+  txns          FinancialTransaction[]
+  documents     Document[]
+  announcements Announcement[]
+  notifications Notification[]
+  audits        AuditLog[]
+  reports       MonthlyReport[]
+  queries       FinancialQuery[]
+  vehicles      Vehicle[]
+  slots         ParkingSlot[]
+  vehicleReqs   VehicleRequest[]
+  disputes      ParkingDispute[]
+  counters      Counter[]
+  files         StoredFile[]
+}
+
+model Floor {
+  id         String   @id @default(cuid())
+  buildingId String
+  number     Int
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flats      Flat[]
+
+  @@unique([buildingId, number])
+}
+
+model Flat {
+  id            String            @id @default(cuid())
+  buildingId    String
+  floorId       String
+  number        String
+  position      Int
+  occupancy     Occupancy         @default(OWNER_OCCUPIED)
+  tenantName    String?
+  tenantMobile  String?
+  notes         String?
+  accountStatus FlatAccountStatus @default(ACTIVE)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  building      Building            @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  floor         Floor               @relation(fields: [floorId], references: [id], onDelete: Restrict)
+  owners        Owner[]
+  rules         MaintenanceRule[]
+  bills         MaintenanceBill[]
+  payments      Payment[]
+  submissions   PaymentSubmission[]
+  ledger        LedgerEntry[]
+  queries       FinancialQuery[]
+  vehicles      Vehicle[]
+  allocations   ParkingAllocation[]
+  vehicleReqs   VehicleRequest[]
+  disputes      ParkingDispute[]
+  otherReceipts OtherReceipt[]
+
+  @@unique([buildingId, number])
+}
+
+/// One row per ownership period. The current owner has endedOn = null (enforced by a partial unique index).
+model Owner {
+  id          String    @id @default(cuid())
+  flatId      String
+  userId      String?
+  name        String
+  coOwnerName String?
+  mobile      String?
+  email       String?
+  ownedSince  DateTime? @db.Date
+  endedOn     DateTime? @db.Date
+  photoFileId String? // the owner's photo, kept as a stored file of purpose OWNER_PHOTO
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  flat Flat  @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([flatId])
+  @@index([userId])
+}
+
+// ───────────── People and access ─────────────
+
+model User {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  name               String
+  email              String?
+  mobile             String?
+  passwordHash       String
+  mustChangePassword Boolean   @default(false)
+  active             Boolean   @default(true)
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+
+  roles         UserRole[]
+  sessions      Session[]
+  owners        Owner[]
+  notifications Notification[]
+}
+
+model UserRole {
+  id         String   @id @default(cuid())
+  userId     String
+  buildingId String
+  role       Role
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, buildingId])
+}
+
+model Session {
+  id         String   @id // SHA-256 of the cookie token
+  userId     String
+  buildingId String?
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  ip         String?
+  userAgent  String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id  String   @id @default(cuid())
+  key String
+  at  DateTime @default(now())
+
+  @@index([key, at])
+}
+
+// ───────────── Billing ─────────────
+
+/// A recurring charge with an effective period. flatId = null applies to every flat.
+/// For MAINTENANCE the flat-specific rule wins over the building rate; other types add up.
+model MaintenanceRule {
+  id            String     @id @default(cuid())
+  buildingId    String
+  flatId        String?
+  type          ChargeType
+  name          String
+  amount        Decimal    @db.Decimal(14, 2)
+  effectiveFrom DateTime   @db.Date // first day of the first billing month
+  effectiveTo   DateTime?  @db.Date // first day of the last billing month
+  createdBy     String
+  createdAt     DateTime   @default(now())
+  building      Building   @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat          Flat?      @relation(fields: [flatId], references: [id], onDelete: Restrict)
+
+  @@index([buildingId, type, effectiveFrom])
+}
+
+model MaintenanceBill {
+  id            String    @id @default(cuid())
+  buildingId    String
+  flatId        String
+  number        String
+  kind          BillKind
+  period        DateTime  @db.Date // first day of the billing month
+  title         String
+  billDate      DateTime  @db.Date
+  dueDate       DateTime  @db.Date
+  ownerName     String // copied at bill time
+  total         Decimal   @db.Decimal(14, 2)
+  prevBalance   Decimal   @default(0) @db.Decimal(14, 2) // outstanding before this bill
+  advanceBefore Decimal   @default(0) @db.Decimal(14, 2) // advance credit held before this bill
+  parentBillId  String?
+  collectionId  String? // set when the bill belongs to a named collection
+  cancelledOn   DateTime? @db.Date
+  cancelReason  String?
+  createdBy     String
+  createdAt     DateTime  @default(now())
+
+  building    Building            @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat        Flat                @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  collection  Collection?         @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  parent      MaintenanceBill?    @relation("BillParent", fields: [parentBillId], references: [id], onDelete: Restrict)
+  children    MaintenanceBill[]   @relation("BillParent")
+  items       BillItem[]
+  allocations PaymentAllocation[]
+  ledger      LedgerEntry[]
+
+  @@unique([buildingId, number])
+  @@index([flatId, period])
+  @@index([buildingId, period])
+  @@index([collectionId])
+}
+
+/// Anything collected besides the monthly maintenance: a deposit, a festival, a painting fund.
+model Collection {
+  id         String     @id @default(cuid())
+  buildingId String
+  title      String
+  type       ChargeType
+  amount     Decimal?   @db.Decimal(14, 2) // empty: each flat gives what it likes
+  dueDate    DateTime?  @db.Date
+  budget     Decimal?   @db.Decimal(14, 2) // what the work is expected to cost
+  details    String? // plan, vendor, approvals: whatever members should know
+  closedOn   DateTime?  @db.Date
+  createdBy  String
+  createdAt  DateTime   @default(now())
+
+  building Building          @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  bills    MaintenanceBill[]
+  others   OtherReceipt[]
+  expenses Expense[]
+  papers   Document[]
+
+  @@index([buildingId, closedOn])
+}
+
+/// Money that does not settle a flat's bill: the builder's office, donations, deposits, bank interest.
+model OtherReceipt {
+  id             String        @id @default(cuid())
+  buildingId     String
+  number         String
+  source         MoneySource
+  payer          String
+  flatId         String? // set when a flat gave it
+  purpose        String
+  collectionId   String?
+  accountId      String
+  amount         Decimal       @db.Decimal(14, 2)
+  receivedOn     DateTime      @db.Date
+  method         PaymentMethod
+  reference      String?
+  notes          String?
+  proofFileId    String?
+  returnedOn     DateTime?     @db.Date // a deposit that was given back
+  cancelledOn    DateTime?     @db.Date // entered by mistake
+  cancelReason   String?
+  idempotencyKey String?       @unique
+  createdBy      String
+  createdAt      DateTime      @default(now())
+
+  building   Building               @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat       Flat?                  @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  collection Collection?            @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  account    BankAccount            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  proof      StoredFile?            @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
+  txns       FinancialTransaction[]
+
+  @@unique([buildingId, number])
+  @@index([buildingId, receivedOn])
+  @@index([collectionId])
+}
+
+model BillItem {
+  id     String          @id @default(cuid())
+  billId String
+  type   ChargeType
+  label  String
+  amount Decimal         @db.Decimal(14, 2)
+  bill   MaintenanceBill @relation(fields: [billId], references: [id], onDelete: Restrict)
+
+  @@index([billId])
+}
+
+// ───────────── Payments ─────────────
+
+model Payment {
+  id             String        @id @default(cuid())
+  buildingId     String
+  flatId         String
+  kind           PaymentKind   @default(RECEIPT)
+  status         PaymentStatus @default(VERIFIED)
+  amount         Decimal       @db.Decimal(14, 2)
+  paymentDate    DateTime      @db.Date
+  method         PaymentMethod
+  reference      String?
+  referenceNorm  String?
+  accountId      String?
+  notes          String?
+  proofFileId    String?
+  payerName      String
+  reviewFlag     Boolean       @default(false)
+  reviewNote     String?
+  idempotencyKey String?       @unique
+  reversedOn     DateTime?     @db.Date
+  reversalReason String?
+  createdBy      String
+  createdAt      DateTime      @default(now())
+
+  building    Building               @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat        Flat                   @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  account     BankAccount?           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  proof       StoredFile?            @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+  receipt     Receipt?
+  submission  PaymentSubmission?
+  ledger      LedgerEntry[]
+  txns        FinancialTransaction[]
+
+  @@index([buildingId, paymentDate])
+  @@index([flatId])
+  @@index([buildingId, referenceNorm])
+}
+
+/// How much of a payment settles which bill. Advance credit = payment amount − live allocations.
+model PaymentAllocation {
+  id          String          @id @default(cuid())
+  paymentId   String
+  billId      String
+  amount      Decimal         @db.Decimal(14, 2)
+  effectiveOn DateTime        @db.Date
+  releasedOn  DateTime?       @db.Date
+  createdAt   DateTime        @default(now())
+  payment     Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  bill        MaintenanceBill @relation(fields: [billId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([billId])
+}
+
+/// A payment typed in by an owner. It touches no balance until an administrator verifies it.
+model PaymentSubmission {
+  id              String           @id @default(cuid())
+  buildingId      String
+  flatId          String
+  userId          String
+  amount          Decimal          @db.Decimal(14, 2)
+  paymentDate     DateTime         @db.Date
+  method          PaymentMethod
+  reference       String?
+  notes           String?
+  billId          String? // what the owner said it was for
+  proofFileId     String?
+  status          SubmissionStatus @default(PENDING)
+  attempt         Int              @default(1)
+  rejectionReason String?
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  paymentId       String?          @unique
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  building Building    @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat     Flat        @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  payment  Payment?    @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  proof    StoredFile? @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
+
+  @@index([buildingId, status])
+  @@index([flatId])
+}
+
+model Receipt {
+  id         String   @id @default(cuid())
+  buildingId String
+  number     String
+  paymentId  String   @unique
+  issuedAt   DateTime @default(now())
+  issuedBy   String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  payment    Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([buildingId, number])
+}
+
+/// The flat's account book. Append-only (a database trigger blocks UPDATE and DELETE).
+/// Balance = sum(debit) − sum(credit). Positive = owed by the flat, negative = advance.
+model LedgerEntry {
+  id          String     @id @default(cuid())
+  seq         Int        @default(autoincrement())
+  buildingId  String
+  flatId      String
+  date        DateTime   @db.Date
+  type        LedgerType
+  description String
+  debit       Decimal    @default(0) @db.Decimal(14, 2)
+  credit      Decimal    @default(0) @db.Decimal(14, 2)
+  billId      String?
+  paymentId   String?
+  createdBy   String
+  createdAt   DateTime   @default(now())
+
+  building Building         @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat     Flat             @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  bill     MaintenanceBill? @relation(fields: [billId], references: [id], onDelete: Restrict)
+  payment  Payment?         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([flatId, date, seq])
+  @@index([buildingId, date])
+}
+
+// ───────────── Expenses ─────────────
+
+model ExpenseCategory {
+  id         String    @id @default(cuid())
+  buildingId String
+  name       String
+  sortOrder  Int       @default(100)
+  active     Boolean   @default(true)
+  building   Building  @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  expenses   Expense[]
+
+  @@unique([buildingId, name])
+}
+
+model Vendor {
+  id         String    @id @default(cuid())
+  buildingId String
+  name       String
+  contact    String?
+  service    String?
+  notes      String?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  building   Building  @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  expenses   Expense[]
+
+  @@unique([buildingId, name])
+}
+
+model Expense {
+  id               String         @id @default(cuid())
+  buildingId       String
+  number           String
+  expenseDate      DateTime       @db.Date
+  categoryId       String
+  vendorId         String?
+  collectionId     String?
+  description      String
+  amount           Decimal        @db.Decimal(14, 2)
+  invoiceNo        String?
+  notes            String?
+  status           ExpenseStatus  @default(PENDING_APPROVAL)
+  billFileId       String?
+  // Filled when the money was already spent at entry; the payment is posted when the expense is approved.
+  prepaidAccountId String?
+  prepaidMethod    PaymentMethod?
+  prepaidOn        DateTime?      @db.Date
+  prepaidReference String?
+  reviewFlag       Boolean        @default(false)
+  reviewNote       String?
+  reversedOn       DateTime?      @db.Date
+  reversalReason   String?
+  idempotencyKey   String?        @unique
+  // An owner's own spend sent as a claim: who paid it, for which flat, and when the claim was sent
+  claimedById      String?
+  claimFlatId      String?
+  claimRequestedOn DateTime?
+  createdBy        String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  building   Building          @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  category   ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  collection Collection?       @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  vendor     Vendor?           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  billFile   StoredFile?       @relation("ExpenseBill", fields: [billFileId], references: [id], onDelete: Restrict)
+  approvals  ExpenseApproval[]
+  payments   ExpensePayment[]
+
+  @@unique([buildingId, number])
+  @@index([buildingId, expenseDate])
+  @@index([collectionId])
+}
+
+model ExpenseApproval {
+  id        String   @id @default(cuid())
+  expenseId String
+  decision  String // APPROVED | REJECTED
+  comment   String?
+  decidedBy String
+  decidedAt DateTime @default(now())
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+
+  @@index([expenseId])
+}
+
+model ExpensePayment {
+  id             String        @id @default(cuid())
+  expenseId      String
+  accountId      String
+  amount         Decimal       @db.Decimal(14, 2)
+  paidOn         DateTime      @db.Date
+  method         PaymentMethod
+  reference      String?
+  receiptFileId  String?
+  reversedOn     DateTime?     @db.Date
+  reversalReason String?
+  createdBy      String
+  createdAt      DateTime      @default(now())
+
+  expense     Expense                @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  account     BankAccount            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  receiptFile StoredFile?            @relation("ExpenseReceipt", fields: [receiptFileId], references: [id], onDelete: Restrict)
+  txns        FinancialTransaction[]
+
+  @@index([expenseId])
+}
+
+// ───────────── Society funds ─────────────
+
+model BankAccount {
+  id         String      @id @default(cuid())
+  buildingId String
+  name       String
+  type       AccountType
+  bankName   String?
+  last4      String? // only the last four digits are ever stored
+  isDefault  Boolean     @default(false)
+  active     Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+
+  building      Building               @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  txns          FinancialTransaction[]
+  payments      Payment[]
+  expensePays   ExpensePayment[]
+  statement     BankStatementLine[]
+  otherReceipts OtherReceipt[]
+
+  @@unique([buildingId, name])
+}
+
+/// Every real movement of money. Append-only (database trigger). amount > 0 is money in, < 0 is money out.
+/// Account balance = sum(amount).
+model FinancialTransaction {
+  id               String   @id @default(cuid())
+  seq              Int      @default(autoincrement())
+  buildingId       String
+  accountId        String
+  date             DateTime @db.Date
+  type             TxnType
+  amount           Decimal  @db.Decimal(14, 2)
+  description      String
+  reference        String?
+  paymentId        String?
+  expensePaymentId String?
+  otherReceiptId   String?
+  transferGroup    String?
+  reversesId       String?  @unique
+  createdBy        String
+  createdAt        DateTime @default(now())
+
+  building       Building              @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  account        BankAccount           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  payment        Payment?              @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  expensePayment ExpensePayment?       @relation(fields: [expensePaymentId], references: [id], onDelete: Restrict)
+  otherReceipt   OtherReceipt?         @relation(fields: [otherReceiptId], references: [id], onDelete: Restrict)
+  reverses       FinancialTransaction? @relation("TxnReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy     FinancialTransaction? @relation("TxnReversal")
+  match          BankStatementLine?
+
+  @@index([buildingId, date])
+  @@index([accountId, date])
+}
+
+/// A line copied from the bank's own statement, matched to at most one book entry.
+model BankStatementLine {
+  id          String    @id @default(cuid())
+  accountId   String
+  date        DateTime  @db.Date
+  description String
+  reference   String?
+  amount      Decimal   @db.Decimal(14, 2)
+  txnId       String?   @unique
+  matchedBy   String?
+  matchedAt   DateTime?
+  ignored     Boolean   @default(false)
+  ignoreNote  String?
+  importKey   String // blocks importing the same line twice
+  createdBy   String
+  createdAt   DateTime  @default(now())
+
+  account BankAccount           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  txn     FinancialTransaction? @relation(fields: [txnId], references: [id], onDelete: Restrict)
+
+  @@unique([accountId, importKey])
+}
+
+model Counter {
+  id         String   @id @default(cuid())
+  buildingId String
+  key        String
+  value      Int      @default(0)
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+
+  @@unique([buildingId, key])
+}
+
+// ───────────── Communication and records ─────────────
+
+model StoredFile {
+  id         String   @id @default(cuid())
+  buildingId String
+  name       String
+  mime       String
+  size       Int
+  sha256     String
+  purpose    String // PAYMENT_PROOF | EXPENSE_BILL | EXPENSE_RECEIPT | DOCUMENT | VEHICLE_DOC
+  flatId     String? // set when the file belongs to one flat
+  diskKey    String?
+  bytes      Bytes?
+  uploadedBy String
+  createdAt  DateTime @default(now())
+
+  building        Building            @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  payments        Payment[]
+  submissions     PaymentSubmission[]
+  expenseBills    Expense[]           @relation("ExpenseBill")
+  expenseReceipts ExpensePayment[]    @relation("ExpenseReceipt")
+  documents       Document[]
+  otherReceipts   OtherReceipt[]
+  vehicleReqs     VehicleRequest[]
+}
+
+model Document {
+  id           String        @id @default(cuid())
+  buildingId   String
+  title        String
+  category     String
+  visibility   DocVisibility @default(OWNERS)
+  fileId       String
+  collectionId String?
+  archived     Boolean       @default(false)
+  createdBy    String
+  createdAt    DateTime      @default(now())
+  building     Building      @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  collection   Collection?   @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  file         StoredFile    @relation(fields: [fileId], references: [id], onDelete: Restrict)
+}
+
+model Announcement {
+  id         String   @id @default(cuid())
+  buildingId String
+  title      String
+  body       String
+  category   String
+  pinned     Boolean  @default(false)
+  archived   Boolean  @default(false)
+  createdBy  String
+  createdAt  DateTime @default(now())
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  buildingId String
+  userId     String
+  type       String
+  title      String
+  body       String
+  link       String?
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+  building   Building  @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+/// Append-only (database trigger).
+model AuditLog {
+  id         String    @id @default(cuid())
+  seq        Int       @default(autoincrement())
+  buildingId String?
+  userId     String?
+  userName   String
+  action     String
+  entity     String
+  entityId   String
+  summary    String
+  before     Json?
+  after      Json?
+  reason     String?
+  ip         String?
+  at         DateTime  @default(now())
+  building   Building? @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+
+  @@index([buildingId, at])
+  @@index([entity, entityId])
+}
+
+/// The report as published. The live report is always recalculated from transactions.
+model MonthlyReport {
+  id          String   @id @default(cuid())
+  buildingId  String
+  period      DateTime @db.Date
+  version     Int      @default(1)
+  notes       String?
+  snapshot    Json
+  publishedBy String
+  publishedAt DateTime @default(now())
+  building    Building @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+
+  @@unique([buildingId, period, version])
+}
+
+model FinancialQuery {
+  id         String         @id @default(cuid())
+  buildingId String
+  flatId     String
+  userId     String
+  subject    String
+  status     QueryStatus    @default(OPEN)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  building   Building       @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat       Flat           @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  messages   QueryMessage[]
+}
+
+model QueryMessage {
+  id         String         @id @default(cuid())
+  queryId    String
+  authorId   String
+  authorName String
+  fromOwner  Boolean
+  body       String
+  createdAt  DateTime       @default(now())
+  query      FinancialQuery @relation(fields: [queryId], references: [id], onDelete: Restrict)
+}
+
+// ───────────── Vehicles and parking ─────────────
+
+model Vehicle {
+  id           String          @id @default(cuid())
+  buildingId   String
+  flatId       String
+  category     VehicleCategory
+  vehicleType  String // Car, SUV, Jeep, Motorcycle, Scooter…
+  makeModel    String
+  regNo        String
+  regNorm      String
+  colour       String?
+  ownerName    String
+  registeredOn DateTime        @db.Date
+  status       VehicleStatus   @default(ACTIVE)
+  removedOn    DateTime?       @db.Date
+  replacedById String?         @unique
+  notes        String?
+  createdBy    String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  building    Building            @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat        Flat                @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  replacedBy  Vehicle?            @relation("Replacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces    Vehicle?            @relation("Replacement")
+  allocations ParkingAllocation[]
+  events      VehicleEvent[]
+  requests    VehicleRequest[]
+
+  @@index([flatId])
+  @@index([buildingId, regNorm])
+}
+
+model VehicleEvent {
+  id        String   @id @default(cuid())
+  vehicleId String
+  date      DateTime @db.Date
+  event     String
+  detail    String
+  createdBy String
+  createdAt DateTime @default(now())
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId])
+}
+
+model ParkingSlot {
+  id          String              @id @default(cuid())
+  buildingId  String
+  number      String
+  location    String
+  type        ParkingType
+  category    SlotCategory
+  size        String?
+  capacity    Int                 @default(1)
+  state       SlotState           @default(IN_USE)
+  notes       String?
+  createdAt   DateTime            @default(now())
+  building    Building            @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  allocations ParkingAllocation[]
+  disputes    ParkingDispute[]
+
+  @@unique([buildingId, number])
+}
+
+/// One row per allocation period. Reassigning ends this row and opens a new one, so history is never lost.
+model ParkingAllocation {
+  id            String        @id @default(cuid())
+  slotId        String
+  flatId        String
+  vehicleId     String?
+  ownerName     String // copied at allocation time
+  ownership     SlotOwnership @default(SOCIETY_ALLOCATED)
+  basis         String?
+  temporary     Boolean       @default(false)
+  expectedEnd   DateTime?     @db.Date
+  monthlyRent   Decimal       @default(0) @db.Decimal(14, 2)
+  allocationFee Decimal       @default(0) @db.Decimal(14, 2)
+  approvalRef   String? // committee resolution or approval note
+  startedOn     DateTime      @db.Date
+  endedOn       DateTime?     @db.Date
+  endReason     String?
+  notes         String?
+  createdBy     String
+  createdAt     DateTime      @default(now())
+  slot          ParkingSlot   @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  flat          Flat          @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  vehicle       Vehicle?      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
+  @@index([slotId])
+  @@index([flatId])
+  @@index([vehicleId])
+}
+
+model VehicleRequest {
+  id          String             @id @default(cuid())
+  buildingId  String
+  flatId      String
+  userId      String
+  type        VehicleRequestType
+  vehicleId   String? // the vehicle being replaced, or the one that needs parking
+  category    VehicleCategory?
+  vehicleType String?
+  makeModel   String?
+  regNo       String?
+  colour      String?
+  ownerName   String?
+  details     String?
+  docFileId   String?
+  status      RequestStatus      @default(PENDING)
+  adminNote   String?
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime           @default(now())
+  building    Building           @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  flat        Flat               @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  vehicle     Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  doc         StoredFile?        @relation(fields: [docFileId], references: [id], onDelete: Restrict)
+
+  @@index([buildingId, status])
+}
+
+model ParkingDispute {
+  id         String        @id @default(cuid())
+  buildingId String
+  slotId     String?
+  flatId     String?
+  title      String
+  details    String
+  status     DisputeStatus @default(OPEN)
+  resolution String?
+  createdBy  String
+  createdAt  DateTime      @default(now())
+  resolvedOn DateTime?     @db.Date
+  building   Building      @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  slot       ParkingSlot?  @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  flat       Flat?         @relation(fields: [flatId], references: [id], onDelete: Restrict)
+}
