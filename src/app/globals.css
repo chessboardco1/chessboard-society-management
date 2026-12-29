@@ -67,6 +67,27 @@
   .flush .tbl :is(td, th):first-child { @apply pl-4; }
   .flush .tbl :is(td, th):last-child { @apply pr-4; }
   .tbl tfoot td { @apply font-semibold border-t border-ink; }
+  /* Keeps hidden labels inside a sideways-scrolling box from widening the whole page */
+  .overflow-x-auto { position: relative; }
+
+  /* Phones: no sideways scrolling in tables. Each row is a card, and each value carries its column's name. */
+  @media screen and (max-width: 639px) {
+    /* Nothing inside a column may be wider than the screen */
+    main .grid > * { min-width: 0; }
+    main label { min-width: 0; max-width: 100%; }
+    main input.field, main select.field { max-width: 100%; }
+    main label > .field { min-width: 0; }
+    .tbl td .flex { flex-wrap: wrap; }
+    .tbl td select.field { width: 100%; min-width: 0 !important; }
+    .tbl, .tbl tbody, .tbl tfoot, .tbl tr, .tbl td { display: block; width: auto; }
+    .tbl thead { display: none; }
+    .tbl tr { padding-block: 0.6rem; border-bottom: 1px solid var(--color-rule2); }
+    .tbl tr:last-child { border-bottom: 0; }
+    .tbl td, .tbl .r, .flush .tbl td:is(:first-child, :last-child) { position: relative; border: 0; padding: 0.2rem 1rem; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+    .tbl td:empty { display: none; }
+    .tbl td[data-th]:not([data-th=""]), .flush .tbl td[data-th]:not([data-th=""]):is(:first-child, :last-child) { padding-left: 42%; }
+    .tbl td[data-th]:not([data-th=""])::before { content: attr(data-th); position: absolute; left: 1rem; width: 36%; font-size: 0.85rem; font-weight: 500; color: var(--color-mute); }
+  }
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }

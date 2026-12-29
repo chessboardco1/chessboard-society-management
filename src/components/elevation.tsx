@@ -29,7 +29,7 @@ export function Elevation({ windows, filter, base = "/flats", onPick, readOnly, 
             <span aria-hidden className="num absolute -left-7 top-1/2 w-5 -translate-y-1/2 text-right text-sm text-mute">{f === 0 ? "G" : f}</span>
             {windows.filter((w) => w.floor === f).map((w, i) => {
               const look = cn("group relative flex min-h-12 flex-col items-center justify-center rounded-[3px] px-1 py-0.5 leading-tight transition-shadow hover:shadow-[0_0_0_2px_var(--color-ink)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--color-ink)]", FILL[w.status], filter && filter !== w.status && "opacity-25");
-              const inside = <><b className="num font-semibold text-ink">{w.number}</b><span className="num whitespace-nowrap text-[0.78rem] font-medium tracking-[-0.01em]">{NOTE(w.status, w.amount, T)}</span><OwnerCard w={w} T={T} align={align(i)} /></>;
+              const inside = <><b className="num font-semibold text-ink">{w.number}</b><span className="num whitespace-nowrap text-center text-[0.78rem] font-medium tracking-[-0.01em] max-[419px]:whitespace-normal max-[419px]:text-[0.72rem]">{NOTE(w.status, w.amount, T)}</span><OwnerCard w={w} T={T} align={align(i)} /></>;
               if (readOnly) return <span key={w.id} tabIndex={0} className={look}>{inside}</span>;
               return onPick ? <button key={w.id} type="button" onClick={() => onPick(w.id)} className={look}>{inside}</button> : <Link key={w.id} href={`${base}/${w.id}`} prefetch={false} className={look}>{inside}</Link>;
             })}
@@ -43,7 +43,9 @@ export function Elevation({ windows, filter, base = "/flats", onPick, readOnly, 
 /** A small card that appears over a flat on hover or keyboard focus: who lives there and what they owe. */
 function OwnerCard({ w, T, align }: { w: Window; T: Tr; align: string }) {
   return (
-    <span role="tooltip" className={cn("pointer-events-none invisible absolute bottom-full z-30 mb-2 w-72 rounded-[4px] border border-rule bg-paper p-3 text-left font-normal text-ink opacity-0 shadow-[0_14px_30px_-14px_rgb(49_25_78/0.5)] transition-[opacity,visibility] duration-150 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100", align)}>
+    <span role="tooltip" className={cn("pointer-events-none invisible absolute bottom-full z-30 mb-2 w-72 rounded-[4px] border border-rule bg-paper p-3 text-left font-normal text-ink opacity-0 shadow-[0_14px_30px_-14px_rgb(49_25_78/0.5)] transition-[opacity,visibility] duration-150 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100", align,
+      // On a phone the card sits at the bottom of the screen, so it can never push the page sideways.
+      "max-sm:fixed max-sm:!inset-x-3 max-sm:bottom-3 max-sm:mb-0 max-sm:!w-auto max-sm:!translate-x-0 max-sm:group-focus:visible max-sm:group-focus:opacity-100")}>
       <span className="flex items-center gap-3">
         <OwnerPhoto fileId={w.photoFileId} name={w.owner} size="sm" />
         <span className="min-w-0 leading-snug">

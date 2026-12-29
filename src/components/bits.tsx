@@ -29,7 +29,7 @@ export function Section({ title, sub, actions, children, flush, className }: { t
 }
 /** A ruled list of figures, like the summary page of an account book. */
 export function Figures({ rows, className }: { rows: ({ label: React.ReactNode; value: React.ReactNode; strong?: boolean; hint?: string } | null | false)[]; className?: string }) {
-  return <dl className={className}>{rows.map((r, i) => r && <div key={i} className={cn("flex items-baseline justify-between gap-4 border-b border-rule py-2 last:border-0", r.strong && "font-semibold")}><dt className={r.strong ? "" : "text-mute"}>{r.label}{r.hint && <span className="block text-sm font-normal text-mute">{r.hint}</span>}</dt><dd className="num text-right">{r.value}</dd></div>)}</dl>;
+  return <dl className={className}>{rows.map((r, i) => r && <div key={i} className={cn("flex items-baseline justify-between gap-4 border-b border-rule py-2 last:border-0", r.strong && "font-semibold")}><dt className={r.strong ? "" : "text-mute"}>{r.label}{r.hint && <span className="block text-sm font-normal text-mute">{r.hint}</span>}</dt><dd className="num max-w-[68%] shrink-0 whitespace-normal break-words text-right">{r.value}</dd></div>)}</dl>;
 }
 export function Empty({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return <div className="px-4 py-8 text-center text-mute"><p>{children}</p>{action && <div className="mt-3 flex justify-center">{action}</div>}</div>;
@@ -49,7 +49,7 @@ export const EXPENSE_TONE = { PENDING_APPROVAL: "part", APPROVED: "adv", REJECTE
 export const REQUEST_TONE = { PENDING: "part", VERIFIED: "paid", APPROVED: "paid", REJECTED: "due" } as const;
 
 export function Tabs({ items, current }: { items: { key: string; label: string; href: string; count?: number }[]; current: string }) {
-  return <nav className="no-print -mb-2 flex gap-5 overflow-x-auto border-b border-rule2">{items.map((t) => <Link key={t.key} href={t.href} scroll={false} aria-current={t.key === current ? "page" : undefined} className={cn("-mb-px whitespace-nowrap border-b-2 px-0.5 py-2.5 font-medium", t.key === current ? "border-navy text-ink" : "border-transparent text-mute hover:text-ink")}>{t.label}{!!t.count && <span className="num ml-1.5 rounded-md bg-part-w px-1.5 py-0.5 text-sm text-ink">{t.count}</span>}</Link>)}</nav>;
+  return <nav className="no-print -mb-2 flex gap-x-5 border-b border-rule2 max-sm:flex-wrap sm:overflow-x-auto">{items.map((t) => <Link key={t.key} href={t.href} scroll={false} aria-current={t.key === current ? "page" : undefined} className={cn("-mb-px whitespace-nowrap border-b-2 px-0.5 py-2.5 font-medium", t.key === current ? "border-navy text-ink" : "border-transparent text-mute hover:text-ink")}>{t.label}{!!t.count && <span className="num ml-1.5 rounded-md bg-part-w px-1.5 py-0.5 text-sm text-ink">{t.count}</span>}</Link>)}</nav>;
 }
 export function Downloads({ href, formats = ["pdf", "xlsx", "csv"] }: { href: string; formats?: ("pdf" | "xlsx" | "csv")[] }) {
   const j = href.includes("?") ? "&" : "?", N = { pdf: "PDF", xlsx: "Excel", csv: "CSV" };

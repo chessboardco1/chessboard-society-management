@@ -10,7 +10,7 @@ export function WhatsApp({ text, mobile, children = "WhatsApp", className }: { t
 }
 /** One narrow column with a plain heading: the frame of every everyday screen. */
 export function Simple({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode }) {
-  return <div className="mx-auto grid w-full max-w-2xl gap-6"><header><h1>{title}</h1>{sub && <p className="mt-1 text-mute">{sub}</p>}</header>{children}</div>;
+  return <div className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-6"><header><h1>{title}</h1>{sub && <p className="mt-1 text-mute">{sub}</p>}</header>{children}</div>;
 }
 export function Rows({ children, title, side }: { children: React.ReactNode; title?: React.ReactNode; side?: React.ReactNode }) {
   return <section>{title && <div className="mb-2 flex items-end justify-between gap-3"><h2>{title}</h2>{side}</div>}<div className="panel divide-y overflow-hidden">{children}</div></section>;
